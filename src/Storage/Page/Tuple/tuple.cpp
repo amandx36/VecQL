@@ -94,7 +94,6 @@ void Tuple::deserialize_tuple(const char* buffer, std::size_t capacity) {
         fields.push_back(f);
     }
 }
-// for testing 
 // int main(){
 //     std::vector<Field>fields;
 
