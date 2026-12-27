@@ -164,7 +164,7 @@ flowchart LR
 
     style Memory fill:#0B1120,stroke:#334155,stroke-width:2px,color:#E2E8F0,rx:12,ry:12
     style DiskLayer fill:#160B0B,stroke:#7F1D1D,stroke-width:2px,color:#FCA5A5,rx:12,ry:12
-
+```
 ## Field component
 
 `Field` stores one value at a time in a union. For string fields, the union
@@ -195,6 +195,7 @@ time rather than silently producing incompatible files. `deserialize_field`
 accepts exactly one complete field and rejects truncation, invalid encodings,
 and trailing bytes.
 
+dd
 Build and run the standalone tests with:
 
 ```sh
