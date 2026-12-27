@@ -105,3 +105,62 @@ Quick breakdown of the non-obvious internals that power **VecQL**:
 * **Buffer Pool (Memory Layer):** The **Storage Manager** avoids hitting the hard disk on every read/write by caching active pages in RAM frames, flushing dirty pages back only when needed.
 * **WAL (Write-Ahead Logging):** Before any data page is modified on disk, the **Recovery Manager** appends the change to a sequential log file (**WAL**). If the engine crashes mid-query, it replays the log on restart to stay consistent and durable.
 * **Hybrid SQL + Vector Flow:** Unlike standard relational DBs, VecQL treats vector embeddings as first-class fields alongside SQL columns, allowing the execution engine to filter metadata and rank vector similarity in the same pipeline.
+
+
+##  Buffer Pool & Disk Manager HLD
+
+When the **Execution Engine** requests a record by `(page_id, slot_id)`—for example `(2, 5)` or `(6, 1)`—the **Buffer Pool Manager** checks whether the page is already cached in RAM before falling back to the **Disk Manager** on persistent storage.
+
+```mermaid
+%%{init: {
+  'theme': 'base',
+  'themeVariables': {
+    'fontFamily': 'Inter, system-ui, -apple-system, sans-serif',
+    'fontSize': '14px',
+    'primaryColor': '#0F172A',
+    'primaryTextColor': '#F8FAFC',
+    'primaryBorderColor': '#334155',
+    'lineColor': '#64748B',
+    'secondaryColor': '#1E293B',
+    'tertiaryColor': '#0B1120'
+  }
+}}%%
+
+flowchart LR
+    Exec(["<b>Execution Engine</b><br/><i>Request (page_id, slot_id)</i>"]):::exec
+
+    subgraph Memory ["  Memory Layer (RAM) — Buffer Pool Manager  "]
+        direction TB
+        PageTable["<b>Page Table / Directory</b><br/><i>Maps page_id → frame_ptr</i>"]:::compute
+        Frames["<b>Buffer Pool Frames</b><br/><i>Cached Pages: [2] [4] [6]</i>"]:::mgr
+        SlottedPage["<b>Slotted Page Layout</b><br/><i>Header | Slot Array → Tuple</i>"]:::meta
+    end
+
+    subgraph DiskLayer ["  Persistent Storage — Disk Manager  "]
+        direction TB
+        DiskDir["<b>Disk Page Directory</b><br/><i>Maps page_id → offset pointer</i>"]:::storage
+        DiskPage["<b>Raw Data File (.db)</b><br/><i>Page 6 (512B / 4KB block)</i>"]:::storage
+    end
+
+    Output(["<b>Output Data</b><br/><i>Returned Tuple</i>"]):::io
+
+    %% Flow
+    Exec -->|"1. Lookup (2, 5) or (6, 1)"| PageTable
+    PageTable -->|"Cache HIT (Present)<br/>e.g. Page 2"| Frames
+    Frames --> SlottedPage
+    SlottedPage -->|"Extract Slot 5"| Output
+
+    PageTable -.->|"Cache MISS (Absent)<br/>e.g. Page 6"| DiskDir
+    DiskDir -->|"Seek via pointer"| DiskPage
+    DiskPage -->|"2. Load & save in frame"| Frames
+
+    %% Styling
+    classDef io fill:#0F172A,stroke:#38BDF8,stroke-width:2px,color:#F8FAFC;
+    classDef exec fill:#064E3B,stroke:#34D399,stroke-width:2px,color:#ECFDF5;
+    classDef compute fill:#1E293B,stroke:#60A5FA,stroke-width:1.5px,color:#F8FAFC;
+    classDef mgr fill:#1E293B,stroke:#FBBF24,stroke-width:1.5px,color:#FEF3C7;
+    classDef meta fill:#312E81,stroke:#818CF8,stroke-width:2px,color:#EEF2FF;
+    classDef storage fill:#450A0A,stroke:#F87171,stroke-width:2px,color:#FEF2F2;
+
+    style Memory fill:#0B1120,stroke:#334155,stroke-width:2px,color:#E2E8F0,rx:12,ry:12
+    style DiskLayer fill:#160B0B,stroke:#7F1D1D,stroke-width:2px,color:#FCA5A5,rx:12,ry:12
