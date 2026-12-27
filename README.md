@@ -195,6 +195,54 @@ time rather than silently producing incompatible files. `deserialize_field`
 accepts exactly one complete field and rejects truncation, invalid encodings,
 and trailing bytes.
 
+## Tuple component
+
+A `Tuple` represents an ordered collection of `Field` values together with
+lightweight record metadata. It provides the foundation for storing SQL rows
+and vector-associated fields inside slotted database pages.
+
+```cpp
+class Tuple {
+public:
+    Tuple(std::vector<Field> fields);
+
+    bool get_is_deleted();
+    int get_tuple_size();
+    std::vector<Field> get_tuple_fields();
+
+    void print_tuple();
+    void mark_as_deleted();
+
+    void serialize_tuple(char* buffer);
+    void deserialize_tuple(const char* buffer, std::size_t capacity);
+};
+```
+
+Each tuple stores its deletion state and size before the serialized fields:
+
+```text
+| is_deleted | size | Field 1 | Field 2 | ... | Field N |
+```
+
+Tuples can be created, inspected, deleted, and serialized directly:
+
+```cpp
+std::vector<Field> fields {
+    Field(FieldType::TYPE_INT, 42),
+    Field(FieldType::TYPE_STRING, "vecql")
+};
+
+Tuple tuple(fields);
+
+tuple.print_tuple();
+
+char buffer[256];
+tuple.serialize_tuple(buffer);
+
+Tuple restored({});
+restored.deserialize_tuple(buffer, sizeof(buffer));
+```
+
 dd
 Build and run the standalone tests with:
 
