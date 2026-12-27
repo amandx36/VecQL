@@ -164,3 +164,43 @@ flowchart LR
 
     style Memory fill:#0B1120,stroke:#334155,stroke-width:2px,color:#E2E8F0,rx:12,ry:12
     style DiskLayer fill:#160B0B,stroke:#7F1D1D,stroke-width:2px,color:#FCA5A5,rx:12,ry:12
+
+## Field component
+
+`Field` stores one value at a time in a union. For string fields, the union
+stores a pointer to a `char` array owned by the `Field`. Its destructor frees
+that array, while its copy constructor and assignment operator make independent
+copies so fields do not share or double-delete the same string. Reading NULL
+or using a getter for the wrong type throws `std::logic_error`. Comparing NULL
+throws `std::logic_error`; comparing different types throws
+`std::invalid_argument`. Booleans sort as `false < true`, and strings compare
+lexicographically.
+
+The serialized field is a six-byte header followed by the payload:
+
+| Bytes | Encoding |
+| --- | --- |
+| 1 | Type code: integer `1`, boolean `2`, double `3`, string `4` |
+| 1 | NULL flag: `0` or `1` |
+| 4 | Payload byte count, unsigned 32-bit little-endian |
+| 0 or more | Value payload |
+
+NULL fields have a zero payload length. Integers use four-byte signed
+two's-complement little-endian encoding, booleans use one byte (`0` or `1`),
+doubles use eight-byte IEEE-754 binary64 little-endian encoding, and strings
+use their exact bytes with no terminator. This format avoids native-endian
+`memcpy` serialization. The implementation intentionally requires a 32-bit
+`int` and IEEE-754 binary64 `double`; other representations fail at compile
+time rather than silently producing incompatible files. `deserialize_field`
+accepts exactly one complete field and rejects truncation, invalid encodings,
+and trailing bytes.
+
+Build and run the standalone tests with:
+
+```sh
+cmake -S . -B build
+cmake --build build
+./build/vecql_field_demo
+```
+
+Run the small demonstration executable with:

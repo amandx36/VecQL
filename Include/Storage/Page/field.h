@@ -1,57 +1,61 @@
-#pragma once 
-#include <string>
-using namespace std ;
+#pragma once
 
-enum class FieldType {
-    TYPE_INT,
-    TYPE_BOOL,
-    TYPE_DOUBLE ,
-    TYPE_STRING
+#include <cstddef>
+#include <cstdint>
+#include <string>
+
+enum class FieldType : std::uint8_t {
+    TYPE_INT = 1,
+    TYPE_BOOL = 2,
+    TYPE_DOUBLE = 3,
+    TYPE_STRING = 4
 };
 
-class Field{
-    private:
-    FieldType fieldType ;
-    int size = 0  ;
-    bool isNull ;
-    // anonymous union 
+class Field {
+public:
+    Field(FieldType field_type, int value);
+    Field(FieldType field_type, double value);
+    Field(FieldType field_type, const char* value);
+    Field(FieldType field_type, const std::string& value);
+    Field(FieldType field_type, bool value);
+    explicit Field(FieldType field_type);
+
+    Field(const Field& other);
+    Field& operator=(const Field& other);
+    ~Field();
+
+    FieldType get_field_type() const;
+    int get_field_size() const;
+    bool get_is_null() const;
+
+    int get_value_int() const;
+    double get_value_double() const;
+    bool get_value_bool() const;
+    std::string get_value_string() const;
+
+    void print_field() const;
+
+    std::size_t serialize_field(char* buffer, std::size_t capacity) const;
+    static Field deserialize_field(const char* buffer, std::size_t buffer_size);
+    std::size_t get_serialized_size() const;
+
+    bool operator<(const Field& other) const;
+    bool operator<=(const Field& other) const;
+    bool operator>(const Field& other) const;
+    bool operator>=(const Field& other) const;
+    bool operator==(const Field& other) const;
+
+private:
+    FieldType field_type;
+    int size;
+    bool is_null;
+
     union {
-         int  VALUE_INT;
-        const char* VALUE_STRING;
+        int VALUE_INT;
         double VALUE_DOUBLE;
         bool VALUE_BOOL;
+        char* VALUE_STRING;
     };
 
-    // constructor
-    // const :)  function did not mutate it 
-    public: 
-    Field(FieldType fieldType , int value ); 
-    Field(FieldType fieldType , double  value ); 
-    Field(FieldType fieldType , const char* value ); 
-    Field(FieldType fieldType , bool value );
-    
-    Field(FieldType field_type);
-
-    // getter 
-     FieldType get_field_type()const;
-    int get_field_size();
-
-    int get_value_int()const;
-    double get_value_double()const;
-    bool get_value_bool()const;
-    string get_value_string()const;
-
-    void print_field();
-    void serialize_field(char* buffer);
-    void deserialize_field(char* buffer);
-    int get_serialized_size();
-
-    // operator overloading function  ;) comparision in sql like age > 20  that use case 
-      bool operator<(const Field& other)const;
-    bool operator<=(const Field& other)const;
-    bool operator>(const Field& other)const;
-    bool operator>=(const Field& other)const;
-
-    bool operator==(const Field& other)const;
-
+    void check_comparable(const Field& other) const;
 };
