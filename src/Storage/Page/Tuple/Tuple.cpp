@@ -3,6 +3,7 @@
 #include "Storage/Page/Tuple.h"
 #include <vector>
 #include <cstring>
+#include <stdexcept>
 
 
 Tuple::Tuple(std::vector<Field>fields){
@@ -20,11 +21,7 @@ bool Tuple::get_is_deleted(){
 // for getting the size 
 
 int Tuple::get_tuple_size(){
-    int totalSize =  sizeof(this->is_deleted) + sizeof(this->size);
-    for(auto& field : fields){
-        totalSize +=field.get_field_size();
-    }
-    return totalSize;
+   return size ;
 }
 
 std::vector<Field> Tuple::get_tuple_fields(){
@@ -69,29 +66,59 @@ void Tuple::serialize_tuple(char* buffer) {
 }
 void Tuple::deserialize_tuple(const char* buffer, std::size_t capacity) {
 
-    int offset = 0;
+    if (buffer == nullptr || capacity < sizeof(is_deleted) + sizeof(size)) {
+        throw std::invalid_argument("Invalid tuple buffer");
+    }
+
+    std::size_t offset = 0;
 
     // Load is_deleted
     memcpy(&is_deleted, buffer + offset, sizeof(is_deleted));
     offset += sizeof(is_deleted);
 
-    // Load size
+    // Load tuple size
     memcpy(&size, buffer + offset, sizeof(size));
     offset += sizeof(size);
 
+    if (size < static_cast<int>(offset) ||
+        static_cast<std::size_t>(size) > capacity) {
+        throw std::invalid_argument("Invalid tuple size");
+    }
+
     fields.clear();
 
+    constexpr std::size_t FIELD_HEADER_SIZE = 1 + 1 + sizeof(int);
+
     // Deserialize fields
-    while (offset < size) {
+    while (offset < static_cast<std::size_t>(size)) {
+
+        if (static_cast<std::size_t>(size) - offset < FIELD_HEADER_SIZE) {
+            throw std::invalid_argument("Incomplete field header");
+        }
+
+        int fieldSize;
+
+        memcpy(&fieldSize, buffer + offset + 2, sizeof(fieldSize));
+
+        if (fieldSize < 0) {
+            throw std::invalid_argument("Invalid field size");
+        }
+
+        std::size_t serializedFieldSize =
+            FIELD_HEADER_SIZE + static_cast<std::size_t>(fieldSize);
+
+        if (serializedFieldSize > static_cast<std::size_t>(size) - offset) {
+            throw std::invalid_argument("Field exceeds tuple boundary");
+        }
 
         Field f = Field::deserialize_field(
             buffer + offset,
-            capacity - offset
+            serializedFieldSize
         );
 
-        offset += f.get_serialized_size();
-
         fields.push_back(f);
+
+        offset += serializedFieldSize;
     }
 }
 // int main(){
